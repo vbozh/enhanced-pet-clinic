@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.IOException;
+import java.net.HttpURLConnection;
 import java.net.URI;
 import java.util.Arrays;
 import java.util.Locale;
@@ -23,6 +25,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
@@ -50,22 +53,28 @@ public class BaseTests {
 		httpHeaders.setAccept(Arrays.asList(MediaType.TEXT_HTML));
 	}
 
+	protected TestRestTemplate restTemplate() {
+		TestRestTemplate restTemplate = new TestRestTemplate();
+		restTemplate.setRequestFactory(new NoRedirectSimpleClientHttpRequestFactory());
+		return restTemplate;
+	}
+
 	protected ResponseEntity<String> getPage(String url) {
-		ResponseEntity<String> page = new TestRestTemplate().exchange(url, HttpMethod.GET,
+		ResponseEntity<String> page = restTemplate().exchange(url, HttpMethod.GET,
 				new HttpEntity<Void>(httpHeaders), String.class);
 		saveCSRFAndCookieValues(page);
 		return page;
 	}
 
 	protected ResponseEntity<String> getPage(URI uri) {
-		ResponseEntity<String> page = new TestRestTemplate().exchange(uri, HttpMethod.GET,
+		ResponseEntity<String> page = restTemplate().exchange(uri, HttpMethod.GET,
 				new HttpEntity<Void>(httpHeaders), String.class);
 		saveCSRFAndCookieValues(page);
 		return page;
 	}
 
 	protected ResponseEntity<String> postPage(String formAction, MultiValueMap<String, String> form) {
-		ResponseEntity<String> page = new TestRestTemplate().exchange("http://localhost:" + this.port + formAction,
+		ResponseEntity<String> page = restTemplate().exchange("http://localhost:" + this.port + formAction,
 				HttpMethod.POST, new HttpEntity<MultiValueMap<String, String>>(form, httpHeaders), String.class);
 		saveCSRFAndCookieValues(page);
 		return page;
@@ -134,7 +143,7 @@ public class BaseTests {
 	}
 
 	protected ResponseEntity<String> sendRequest(URI uri, HttpMethod method) {
-		ResponseEntity<String> page = new TestRestTemplate().exchange(uri, method, new HttpEntity<Void>(httpHeaders),
+		ResponseEntity<String> page = restTemplate().exchange(uri, method, new HttpEntity<Void>(httpHeaders),
 				String.class);
 		saveCSRFAndCookieValues(page);
 
@@ -142,7 +151,7 @@ public class BaseTests {
 	}
 
 	protected ResponseEntity<String> sendRequest(String url, HttpMethod method) {
-		ResponseEntity<String> page = new TestRestTemplate().exchange(url, method, new HttpEntity<Void>(httpHeaders),
+		ResponseEntity<String> page = restTemplate().exchange(url, method, new HttpEntity<Void>(httpHeaders),
 				String.class);
 		saveCSRFAndCookieValues(page);
 
@@ -150,10 +159,19 @@ public class BaseTests {
 	}
 
 	protected ResponseEntity<String> sendRequest(String url, HttpMethod method, MultiValueMap<String, String> form) {
-		ResponseEntity<String> page = new TestRestTemplate().exchange(url, method,
+		ResponseEntity<String> page = restTemplate().exchange(url, method,
 				new HttpEntity<MultiValueMap<String, String>>(form, httpHeaders), String.class);
 		saveCSRFAndCookieValues(page);
 
 		return page;
+	}
+
+	private static class NoRedirectSimpleClientHttpRequestFactory extends SimpleClientHttpRequestFactory {
+
+		@Override
+		protected void prepareConnection(HttpURLConnection connection, String httpMethod) throws IOException {
+			super.prepareConnection(connection, httpMethod);
+			connection.setInstanceFollowRedirects(false);
+		}
 	}
 }
